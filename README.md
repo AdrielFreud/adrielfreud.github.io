@@ -4,12 +4,6 @@ Controle de troca de óleo e manutenção por quilometragem, com alertas e suges
 
 © 2026 Adriel Fernando. Todos os direitos reservados.
 
-## Publicar no GitHub Pages (grátis)
-1. Crie uma conta em github.com e um repositório público chamado `km-em-dia`.
-2. Em **Add file → Upload files**, envie TODO o conteúdo desta pasta (index.html, manifest.json, sw.js, LICENSE.txt, a pasta `icons` e a pasta `dados`).
-3. Em **Settings → Pages**, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
-4. Em 1 a 2 minutos o app fica em `https://SEU-USUARIO.github.io/km-em-dia/`.
-
 ## Instalar no iPhone
 Abra o endereço no **Safari** → Compartilhar → **Adicionar à Tela de Início**. Use sempre pelo ícone instalado, para o iOS não apagar seus dados.
 

@@ -879,8 +879,8 @@ function obOdoTick(){
 function gpsInfoText(){
  if(Date.now()-OBD_ODO.last<20000)return 'Fonte: velocidade do scanner OBD2 (mais precisa que o GPS).';
  const i=GPSKM.info;
- if(GPSKM.native){if(!i||!i.lastFix)return 'Ainda sem sinal de GPS. Confira se a localização do aparelho está ligada e se há céu aberto (em multimídia, a antena de GPS precisa estar conectada).';return 'Último sinal GPS há '+Math.round((Date.now()-i.lastFix)/1000)+' s'+(i.acc?' · precisão '+Math.round(i.acc)+' m':'')+' · '+i.fixes+' leituras. Só conta acima de 15 km/h.'}
- return 'Precisão: '+(GPSKM.accuracy==null?'aguardando GPS':Math.round(GPSKM.accuracy)+' m')+'. Só conta acima de 15 km/h; confira com o painel do carro.';
+ if(GPSKM.native){if(!i||!i.lastFix)return 'Ainda sem sinal de GPS. Confira se a localização do aparelho está ligada e se há céu aberto (em multimídia, a antena de GPS precisa estar conectada).';return 'Último sinal GPS há '+Math.round((Date.now()-i.lastFix)/1000)+' s'+(i.acc?' · precisão '+Math.round(i.acc)+' m':'')+' · '+i.fixes+' leituras. Detecta o carro a partir de 15 km/h e conta o trânsito lento.'}
+ return 'Precisão: '+(GPSKM.accuracy==null?'aguardando GPS':Math.round(GPSKM.accuracy)+' m')+'. Detecta o carro a partir de 15 km/h e conta também o trânsito lento; confira com o painel do carro.';
 }
 function gpsReanchor(){if(GPSKM.native){const T=gpsTrip();try{if(T)T.take()}catch(e){}}else{GPSKM.meters=0;GPSKM.last=null}OBD_ODO.m=0}
 async function gpsAutoInit(){
@@ -926,17 +926,22 @@ function gpsStart(quiet){
  GPSKM.watch=navigator.geolocation.watchPosition(pos=>{
    if(GPSKM.vehicleId!==V().id){gpsStop();return;}
    const c=pos.coords,t=pos.timestamp||Date.now();GPSKM.accuracy=c.accuracy;
-   if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||c.accuracy>35)return;
+   if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||c.accuracy>100)return;
    const next={lat:c.latitude,lon:c.longitude,t,acc:c.accuracy};
    if(GPSKM.last){
      const prev=GPSKM.last,dt=(t-prev.t)/1000;
-     if(dt<=0||dt>45){GPSKM.last=next;return;}
+     if(dt<=0||dt>120){GPSKM.last=next;GPSKM.fast=0;GPSKM.pend=0;return;}
      const rad=Math.PI/180,dlat=(next.lat-prev.lat)*rad,dlon=(next.lon-prev.lon)*rad;
      const a=Math.sin(dlat/2)**2+Math.cos(prev.lat*rad)*Math.cos(next.lat*rad)*Math.sin(dlon/2)**2;
      const dist=12742000*Math.asin(Math.min(1,Math.sqrt(a)));
-     const speed=dist/dt;
-     if(dist>=Math.max(8,Math.min(25,(prev.acc+next.acc)*.4))&&speed>=gpsMinSpeed()&&speed<=55){
-       GPSKM.meters+=dist;
+     const dop=Number.isFinite(c.speed)&&c.speed>0.5&&dt<=5;
+     const d2=dop?c.speed*dt:dist,speed=dop?c.speed:dist/dt;
+     if(!dop&&d2<Math.max(5,(prev.acc+next.acc)*.3)&&dt<=15)return; /* mantém a âncora e acumula deslocamento pequeno */
+     const inVeh=t<(GPSKM.veh||0);let add=0;
+     if(speed>=4.17&&speed<=55){GPSKM.fast=(GPSKM.fast||0)+1;GPSKM.pend=(GPSKM.pend||0)+d2;if(GPSKM.fast>=3||inVeh){GPSKM.veh=t+150000;add=GPSKM.pend;GPSKM.pend=0}}
+     else{GPSKM.fast=0;GPSKM.pend=0;if(inVeh&&speed>=1.4&&speed<4.17&&(dop||speed>=2.5))add=d2}
+     if(add>0&&Date.now()-OBD_ODO.last>=20000){
+       GPSKM.meters+=add;
        if(GPSKM.meters>=100&&t-GPSKM.lastSave>5000){
          const km=GPSKM.meters/1000,base=curKm(v),date=new Date().toLocaleDateString('sv-SE');
          v.odo=(v.odo||[]).filter(r=>r.date!==date);
